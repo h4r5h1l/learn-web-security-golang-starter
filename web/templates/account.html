@@ -32,12 +32,19 @@
         type="hidden"
         value="{{.Current.Session.CSRFToken}}"
       /><label
-        >Email<input
-          name="email"
-          type="email"
-          autocomplete="email"
-          value="{{.Current.User.Email}}"
-          required /></label
+          >Email<input
+            name="email"
+            type="email"
+            autocomplete="email"
+            value="{{.Current.User.Email}}"
+            required /></label
+      ><label
+        >Current Password<input
+            name="currentPassword"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Current password"
+            required /></label
       ><button type="submit">Change email</button>
     </form>
   </article>
