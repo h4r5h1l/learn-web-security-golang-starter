@@ -3,6 +3,8 @@ package reviews
 import (
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/auth/sessions"
@@ -234,5 +236,9 @@ func parseRating(value string) (int64, bool) {
 }
 
 func parseBody(value string) (string, bool) {
-	return value, value != ""
+	trimValue := strings.TrimSpace(value)
+	if utf8.RuneCountInString(trimValue) == 0 || utf8.RuneCountInString(trimValue) > 1000 {
+		return "", false
+	}
+	return trimValue, true
 }
