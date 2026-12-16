@@ -82,6 +82,12 @@ func (handler *Handler) Submit(responseWriter http.ResponseWriter, request *http
 	if !ok {
 		return
 	}
+
+	if !sessions.CSRFTokensMatch(request.FormValue("csrfToken"), current.Session.CSRFToken) {
+		httpx.RespondWithErrorPage(responseWriter, handler.renderer, http.StatusForbidden, "Forbidden", http.StatusText(http.StatusForbidden))
+		return
+	}
+
 	items, err := handler.cartStore.ListItems(request.Context(), current.User.ID)
 	if err != nil {
 		handler.internalError(responseWriter, request, err)
@@ -255,6 +261,3 @@ func firstUnavailable(items []cart.Item) *cart.Item {
 	}
 	return nil
 }
-
-
-
