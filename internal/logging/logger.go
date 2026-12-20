@@ -16,6 +16,15 @@ type Logger struct {
 	now   func() time.Time
 }
 
+var sensitiveFields = map[string]struct{}{
+	"sessionId": {},
+	"resetToken": {},
+	"resetLink": {},
+	"secret": {},
+	"adminNotes": {},
+	"storagePath": {},
+}
+
 func Open(filePath string) (*Logger, error) {
 	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
 		return nil, fmt.Errorf("create log directory: %w", err)
@@ -37,6 +46,13 @@ func (logger *Logger) Event(eventName string, fields map[string]any) error {
 		"event":     eventName,
 	}
 	maps.Copy(record, fields)
+	for name, value := range fields {
+		if _, sensitive := sensitiveFields[name]; sensitive {
+			record[name] = "[REDACTED]"
+			continue
+		}
+		record[name] = value
+	}
 
 	logger.mutex.Lock()
 	defer logger.mutex.Unlock()
