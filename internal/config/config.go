@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/joho/godotenv"
 	"math"
 	"net/url"
 	"os"
@@ -26,6 +27,7 @@ const (
 )
 
 type Config struct {
+	DownloadSigningKey         [32]byte
 	PawPalAPIKey               string
 	AppOrigin                  string
 	Port                       int
@@ -42,15 +44,62 @@ type AttackerLabConfig struct {
 	Port int
 }
 
+func loadEnvironment(workingDirectory string) (map[string]string, error) {
+	environment := make(map[string]string)
+	filePath := filepath.Join(workingDirectory, ".env")
+	if err := godotenv.Load(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("load .env file: %w", err)
+	}
+
+	for _, entry := range os.Environ() {
+		name, value, found := strings.Cut(entry, "=")
+		if found {
+			environment[name] = value
+		}
+	}
+	return environment, nil
+}
+
+func requireEnvironmentVariable(environment map[string]string, name string) (string, error) {
+	value := environment[name]
+	if value == "" {
+		return "", fmt.Errorf("missing required environment variable: %s", name)
+	}
+	return value, nil
+}
+
 func Load(workingDirectory string) (Config, error) {
-	return Parse(processEnvironment(), workingDirectory)
+	environment, err := loadEnvironment(workingDirectory)
+	if err != nil {
+		return Config{}, fmt.Errorf("load environment: %w", err)
+	}
+	return Parse(environment, workingDirectory)
 }
 
 func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
-	return ParseAttackerLab(processEnvironment())
+	environment, err := loadEnvironment(workingDirectory)
+	if err != nil {
+		return AttackerLabConfig{}, fmt.Errorf("load environment: %w", err)
+	}
+	return ParseAttackerLab(environment)
 }
 
 func Parse(environment map[string]string, workingDirectory string) (Config, error) {
+
+	downloadSigningKeyRaw, err := requireEnvironmentVariable(environment, "DOWNLOAD_SIGNING_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+
+	downloadSigningKey, err := parseEncryptionKey(downloadSigningKeyRaw, "DOWNLOAD_SIGNING_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+
+	pawpalApiKey, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
+	if err != nil {
+		return Config{}, err
+	}
 	port, err := parseNonNegativeInteger(valueOrDefault(environment, "PORT", strconv.Itoa(defaultPort)), "PORT")
 	if err != nil {
 		return Config{}, err
@@ -79,7 +128,8 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 	}
 
 	return Config{
-		PawPalAPIKey:               "bs_test_pawpal_starter_key",
+		DownloadSigningKey:         downloadSigningKey,
+		PawPalAPIKey:               pawpalApiKey,
 		AppOrigin:                  appOrigin,
 		Port:                       port,
 		DatabasePath:               databasePath,
